@@ -103,8 +103,13 @@ namespace TodoSynchronizer.Core.Helpers
 
         public static string GetGradeDesc(Assignment assignment, AssignmentSubmission submission)
         {
-            if (submission.Grade != null)
-                return $"已评分：{submission.Grade}/{assignment.PointsPossible??0}（评分时间：{submission.GradedAt.Value.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss")}）";
+            if (submission.Grade != null || submission.Score.HasValue)
+            {
+                var time = submission.GradedAt.HasValue
+                    ? $"（评分时间：{submission.GradedAt.Value.AddHours(8):yyyy-MM-dd HH:mm:ss}）"
+                    : "";
+                return $"已评分：{submission.Grade ?? submission.Score.ToString()}/{assignment.PointsPossible ?? 0}{time}";
+            }
             else
                 return "未评分";
         }
@@ -112,11 +117,14 @@ namespace TodoSynchronizer.Core.Helpers
         public static string GetSubmissionDesc(Assignment assignment, QuizSubmission submission)
         {
             if (submission.WorkflowState == "untaken")
-                return $"正在进行测验（开始时间：{submission.StartedAt.Value.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss")}）";
-            else if (submission.WorkflowState == "complete")
-                return $"尝试 {submission.Attempt}：{submission.Score}/{submission.QuizPointsPossible}（提交时间：{submission.FinishedAt.Value.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss")}）";
-            else if (submission.WorkflowState == "pending_review")
-                return $"尝试 {submission.Attempt}：{submission.Score}/{submission.QuizPointsPossible}（提交时间：{submission.FinishedAt.Value.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss")}）（*有些问题尚未计分）";
+                return "正在进行测验" + (submission.StartedAt.HasValue ? $"（开始时间：{submission.StartedAt.Value.AddHours(8):yyyy-MM-dd HH:mm:ss}）" : "");
+            else if (submission.WorkflowState == "complete" || submission.WorkflowState == "pending_review")
+            {
+                var score = submission.Score.HasValue ? $"：{submission.Score}/{submission.QuizPointsPossible}" : "";
+                var time = submission.FinishedAt.HasValue ? $"（提交时间：{submission.FinishedAt.Value.AddHours(8):yyyy-MM-dd HH:mm:ss}）" : "";
+                var pending = submission.WorkflowState == "pending_review" ? "（*有些问题尚未计分）" : "";
+                return $"尝试 {submission.Attempt}{score}{time}{pending}";
+            }
             else
                 return $"无法识别的尝试";
         }

@@ -262,70 +262,31 @@ namespace TodoSynchronizer.Core.Services
                     didaTask ??= new DidaTask { ProjectId = taskList.Id };
                     var updated = UpdateCanvasItem(course, assignment, didaTask, SyncConfig.Default.AssignmentConfig);
 
-                    //---Submissions -> CheckItems---//
                     var assignmentConfig = SyncConfig.Default.AssignmentConfig;
-                    if ((isNew ? assignmentConfig.CreateScoreAndCommit : assignmentConfig.UpdateScoreAndCommit)
-                        && assignment.HasSubmittedSubmissions)
+                    if (isNew ? assignmentConfig.CreateScoreAndCommit : assignmentConfig.UpdateScoreAndCommit)
                     {
-                        var submission = CanvasService.GetAssignmentSubmisson(course.Id.ToString(), assignment.Id.ToString());
-                        if (submission != null)
+                        var submissions = new List<DidaSubmissionDisplayHelper.Entry>();
+                        var grades = new List<DidaSubmissionDisplayHelper.Entry>();
+                        var syncComments = isNew ? assignmentConfig.CreateComments : assignmentConfig.UpdateComments;
+                        var comments = syncComments ? new List<DidaSubmissionDisplayHelper.Entry>() : null;
+                        if (assignment.HasSubmittedSubmissions)
                         {
-                            bool checkitemupdated = false;
-                            if (didaTask.Items == null)
-                                didaTask.Items = new List<DidaCheckItem>();
-                            var links = didaTask.Items;
-
-                            DidaCheckItem checkitem1 = null;
-                            if (links.Count >= 1)
-                                checkitem1 = links[0];
-                            else
-                            {
-                                links.Add(new DidaCheckItem());
-                                checkitem1 = links[0];
-                            }
-                                
-                            var res2 = UpdateSubmissionInfo(assignment, submission, checkitem1, CanvasStringTemplateHelper.GetSubmissionDesc);
-                            checkitemupdated |= res2;
-                            
-                            DidaCheckItem checkitem2 = null;
-                            if (links.Count >= 2)
-                                checkitem2 = links[1];
-                            else
-                            {
-                                links.Add(new DidaCheckItem());
-                                checkitem2 = links[1];
-                            }
-
-                            var res3 = UpdateSubmissionInfo(assignment, submission, checkitem2, CanvasStringTemplateHelper.GetGradeDesc);
-                            checkitemupdated |= res3;
-
-                            //---Comments---//
-                            if (SyncConfig.Default.AssignmentConfig.CreateComments && isNew
-                                || SyncConfig.Default.AssignmentConfig.UpdateComments && !isNew)
-                            {
-                                if (submission.SubmissionComments?.Count > 0)
-                                {
-                                    int i = 2;
-                                    foreach (var comment in submission.SubmissionComments)
-                                    {
-                                        DidaCheckItem checkitem3 = null;
-                                        if (links.Count >= i + 1)
-                                            checkitem3 = links[i];
-                                        else
-                                        {
-                                            links.Add(new DidaCheckItem());
-                                            checkitem3 = links[i];
-                                        }
-                                        i++;
-
-                                        var res4 = UpdateSubmissionComment(comment, checkitem3);
-                                        checkitemupdated |= res4;
-                                    }
-                                }
-                            }
-
-                            updated |= checkitemupdated;
+                            var submission = CanvasService.GetAssignmentSubmisson(course.Id.ToString(), assignment.Id.ToString())
+                                ?? throw new InvalidDataException("获取 Canvas 作业提交信息失败");
+                            submissions.Add(new DidaSubmissionDisplayHelper.Entry(
+                                CanvasStringTemplateHelper.GetSubmissionDesc(assignment, submission), submission.SubmittedAt != null));
+                            if (submission.Grade != null || submission.Score.HasValue)
+                                grades.Add(new DidaSubmissionDisplayHelper.Entry(
+                                    CanvasStringTemplateHelper.GetGradeDesc(assignment, submission), true));
+                            if (comments != null && submission.SubmissionComments != null)
+                                comments.AddRange(submission.SubmissionComments.Select(comment =>
+                                    new DidaSubmissionDisplayHelper.Entry(CanvasStringTemplateHelper.GetSubmissionComment(comment), true)));
                         }
+                        updated |= DidaSubmissionDisplayHelper.Apply(didaTask,
+                            (assignmentConfig.DidaSubmissionDisplay,
+                             assignmentConfig.DidaGradeDisplay ?? assignmentConfig.DidaSubmissionDisplay,
+                             assignmentConfig.DidaCommentDisplay ?? assignmentConfig.DidaSubmissionDisplay),
+                            submissions, grades, comments);
                     }
 
                     if (updated)
@@ -401,34 +362,50 @@ namespace TodoSynchronizer.Core.Services
                     didaTask ??= new DidaTask { ProjectId = taskList.Id };
                     var updated = UpdateCanvasItem(course, assignment, didaTask, SyncConfig.Default.QuizConfig);
 
-                    //---Submissions -> CheckItems---//
-                    if (SyncConfig.Default.QuizConfig.CreateScoreAndCommit && isNew
-                        || SyncConfig.Default.QuizConfig.UpdateScoreAndCommit && !isNew)
+                    var quizConfig = SyncConfig.Default.QuizConfig;
+                    if (isNew ? quizConfig.CreateScoreAndCommit : quizConfig.UpdateScoreAndCommit)
+                    {
+                        var submissionEntries = new List<DidaSubmissionDisplayHelper.Entry>();
+                        var grades = new List<DidaSubmissionDisplayHelper.Entry>();
+                        var legacyEntries = new List<DidaSubmissionDisplayHelper.Entry>();
+                        var syncComments = isNew ? quizConfig.CreateComments : quizConfig.UpdateComments;
+                        var comments = syncComments ? new List<DidaSubmissionDisplayHelper.Entry>() : null;
                         if (assignment.HasSubmittedSubmissions)
                         {
-                            if (didaTask.Items == null)
-                                didaTask.Items = new List<DidaCheckItem>();
-                            var links = didaTask.Items;
-                            var quizsubmissions = CanvasService.ListQuizSubmissons(course.Id.ToString(), assignment.QuizId.ToString());
-
-                            if (quizsubmissions != null)
+                            var submissions = CanvasService.ListQuizSubmissons(course.Id.ToString(), assignment.QuizId.ToString())
+                                ?? throw new InvalidDataException("获取 Canvas 测验提交信息失败");
+                            foreach (var submission in submissions)
                             {
-                                for (int i = 0; i < quizsubmissions.Count; i++)
+                                var legacy = CanvasStringTemplateHelper.GetSubmissionDesc(assignment, submission);
+                                legacyEntries.Add(new DidaSubmissionDisplayHelper.Entry(legacy, true));
+                                var submitted = submission.WorkflowState == "complete" || submission.WorkflowState == "pending_review";
+                                var time = submission.FinishedAt.HasValue
+                                    ? $"（提交时间：{submission.FinishedAt.Value.AddHours(8):yyyy-MM-dd HH:mm:ss}）" : "";
+                                submissionEntries.Add(new DidaSubmissionDisplayHelper.Entry(
+                                    submitted ? $"尝试 {submission.Attempt} 已提交{time}" : legacy, submitted));
+                                if (submission.Score.HasValue)
                                 {
-                                    DidaCheckItem checkitem0 = null;
-                                    if (links.Count >= i + 1)
-                                        checkitem0 = links[i];
-                                    else
-                                    {
-                                        links.Add(new DidaCheckItem());
-                                        checkitem0 = links[i];
-                                    }
-
-                                    updated |= UpdateSubmissionInfo(assignment, quizsubmissions[i], checkitem0, CanvasStringTemplateHelper.GetSubmissionDesc);
+                                    var pending = submission.WorkflowState == "pending_review" ? "（*有些问题尚未计分）" : "";
+                                    grades.Add(new DidaSubmissionDisplayHelper.Entry(
+                                        $"尝试 {submission.Attempt}：{submission.Score}/{submission.QuizPointsPossible}{pending}",
+                                        submission.WorkflowState != "pending_review"));
                                 }
                             }
-                        
+                            if (comments != null)
+                            {
+                                var submission = CanvasService.GetAssignmentSubmisson(course.Id.ToString(), assignment.Id.ToString())
+                                    ?? throw new InvalidDataException("获取 Canvas 测验评论失败");
+                                if (submission.SubmissionComments != null)
+                                    comments.AddRange(submission.SubmissionComments.Select(comment =>
+                                        new DidaSubmissionDisplayHelper.Entry(CanvasStringTemplateHelper.GetSubmissionComment(comment), true)));
+                            }
                         }
+                        updated |= DidaSubmissionDisplayHelper.Apply(didaTask,
+                            (quizConfig.DidaSubmissionDisplay,
+                             quizConfig.DidaGradeDisplay ?? quizConfig.DidaSubmissionDisplay,
+                             quizConfig.DidaCommentDisplay ?? quizConfig.DidaSubmissionDisplay),
+                            submissionEntries, grades, comments, legacyEntries);
+                    }
 
                     if (updated)
                         SaveTask(source, didaTask);
@@ -515,50 +492,12 @@ namespace TodoSynchronizer.Core.Services
         #endregion
 
         #region Common
-        private bool UpdateSubmissionInfo<T>(Assignment assignment, T submission, DidaCheckItem checklistitem, Func<Assignment, T, string> func)
-        {
-            var modified = false;
-            var desc = func(assignment, submission);
-            var check = !desc.Contains("未") && !desc.Contains("正在");
-
-            if (checklistitem.Status != (check ? 1 : 0))
-            {
-                checklistitem.Status = (check ? 1 : 0);
-                modified = true;
-            }
-            if (checklistitem == null || checklistitem.Title != desc)
-            {
-                checklistitem.Title = desc;
-                modified = true;
-            }
-            return modified;
-        }
-
-        private bool UpdateSubmissionComment(SubmissionComment comment, DidaCheckItem checklistitem)
-        {
-            var modified = false;
-            var desc = CanvasStringTemplateHelper.GetSubmissionComment(comment);
-            var check = true;
-
-            if (checklistitem.Status != (check ? 1 : 0))
-            {
-                checklistitem.Status = (check ? 1 : 0);
-                modified = true;
-            }
-            if (checklistitem == null || checklistitem.Title != desc)
-            {
-                checklistitem.Title = desc;
-                modified = true;
-            }
-            return modified;
-        }
-
         private void SaveTask(string source, DidaTask task)
         {
             var isNew = task.Id == null;
             if (task.Items?.Count > 0 && task.Kind != "CHECKLIST")
             {
-                task.Desc = WithoutSource(task.Content) ?? WithoutSource(task.Desc);
+                task.Desc = task.Content ?? task.Desc;
                 task.Content = null;
                 task.Kind = "CHECKLIST";
             }
@@ -625,12 +564,16 @@ namespace TodoSynchronizer.Core.Services
             {
                 var content = CanvasStringTemplateHelper.GetContent(item);
                 var current = didaTask.Kind == "CHECKLIST" ? didaTask.Desc : didaTask.Content ?? didaTask.Desc;
-                if (content.Trim() != (WithoutSource(current)?.Trim() ?? ""))
+                if (content.Trim() != DidaSubmissionDisplayHelper.CanvasContent(WithoutSource(current)))
                 {
+                    var merged = DidaSubmissionDisplayHelper.MergeCanvasContent(WithoutSource(current), content);
+                    var source = ReadSource(current);
+                    if (source != null)
+                        merged += (merged.Length == 0 ? "" : "\n") + SourcePrefix + source;
                     if (didaTask.Kind == "CHECKLIST")
-                        didaTask.Desc = content;
+                        didaTask.Desc = merged;
                     else
-                        didaTask.Content = content;
+                        didaTask.Content = merged;
                     modified = true;
                 }
             }

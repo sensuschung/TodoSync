@@ -105,6 +105,12 @@ AssignmentConfig :
   # 若 Todo 列表内无当前的作业，
   # 则在创建的新待办事项的步骤里添加提交和分数信息
   CreateScoreAndCommit : true
+  # 仅滴答清单：分别设置提交、评分和评论的显示方式：
+  # Checklist（清单项目）、BulletList（备注中的无序列表）或 None（不显示）。
+  # 未指定评分或评论时沿用提交的设置；未指定提交时默认为 Checklist。
+  DidaSubmissionDisplay : Checklist
+  DidaGradeDisplay : BulletList
+  DidaCommentDisplay : BulletList
   CreateAttachments : true
   CreateImportance : false
   # 同步助教和老师的评论
@@ -168,6 +174,12 @@ QuizConfig :
   # 若 Todo 列表内无当前的测验，
   # 则在创建的新待办事项的步骤里添加提交和分数信息
   CreateScoreAndCommit : true
+  # 仅滴答清单：分别设置提交、评分和评论的显示方式。
+  DidaSubmissionDisplay : Checklist
+  DidaGradeDisplay : BulletList
+  DidaCommentDisplay : BulletList
+  # 仅滴答清单：同步测验的教师和助教评论。
+  CreateComments : true
   CreateAttachments : true
   CreateImportance : false
   UpdateTitle : true
@@ -175,6 +187,7 @@ QuizConfig :
   UpdateDueDate : true
   UpdateRemind : true
   UpdateScoreAndCommit : true
+  UpdateComments : true
   UpdateImportance : false
   # 指定待办事项的标题模板
   # 可用的替换参数：

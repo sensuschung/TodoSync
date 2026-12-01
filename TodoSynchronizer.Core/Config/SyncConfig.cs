@@ -51,6 +51,11 @@ namespace TodoSynchronizer.Core.Config
         Category, Course
     }
 
+    public enum DidaSubmissionDisplay
+    {
+        Checklist, BulletList, None
+    }
+
     public class AnouncementConfig : ICanvasItemConfig
     {
         public bool Enabled { get; set; }
@@ -81,6 +86,9 @@ namespace TodoSynchronizer.Core.Config
         public bool CreateAttachments { get; set; }
         public bool CreateImportance { get; set; }
         public bool CreateComments { get; set; }
+        public DidaSubmissionDisplay DidaSubmissionDisplay { get; set; }
+        public DidaSubmissionDisplay? DidaGradeDisplay { get; set; }
+        public DidaSubmissionDisplay? DidaCommentDisplay { get; set; }
 
 
         public bool UpdateTitle { get; set; }
@@ -118,6 +126,10 @@ namespace TodoSynchronizer.Core.Config
         public bool CreateScoreAndCommit { get; set; }
         public bool CreateAttachments { get; set; }
         public bool CreateImportance { get; set; }
+        public DidaSubmissionDisplay DidaSubmissionDisplay { get; set; }
+        public DidaSubmissionDisplay? DidaGradeDisplay { get; set; }
+        public DidaSubmissionDisplay? DidaCommentDisplay { get; set; }
+        public bool CreateComments { get; set; }
 
         public bool UpdateTitle { get; set; }
         public bool UpdateContent { get; set; }
@@ -125,6 +137,7 @@ namespace TodoSynchronizer.Core.Config
         public bool UpdateRemind { get; set; }
         public bool UpdateScoreAndCommit { get; set; }
         public bool UpdateImportance { get; set; }
+        public bool UpdateComments { get; set; }
 
         public string TitleTemplate { get; set; }
         public bool SetImportance { get; set; }

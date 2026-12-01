@@ -25,6 +25,9 @@ jobs:
         run: dotnet restore ./TodoSynchronizer.CLI/TodoSynchronizer.CLI.csproj
       - name: Build
         run: dotnet build ./TodoSynchronizer.CLI/TodoSynchronizer.CLI.csproj --no-restore -c Release
+      - name: Test Dida synchronization
+        if: github.event_name == 'pull_request'
+        run: dotnet test ./TodoSynchronizer.Core.Tests/TodoSynchronizer.Core.Tests.csproj -c Release
       - name: Restore Dida source index
         if: github.event_name != 'pull_request'
         uses: actions/cache/restore@v5

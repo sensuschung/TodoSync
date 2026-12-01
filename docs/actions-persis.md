@@ -94,6 +94,8 @@
 
 程序通过滴答清单的 [Open API](https://developer.dida365.com/) 读取清单、未完成和已完成的任务。新建任务会附上一条独立的来源评论，内容为 Canvas 链接。全局通知的来源评论保存通知 ID。已有任务仍可通过旧评论或正文末尾的 `TodoSync: …` 标记识别。
 
+作业和测验可分别通过 `DidaSubmissionDisplay`、`DidaGradeDisplay`、`DidaCommentDisplay` 设置提交、评分和教师评论的显示方式：`Checklist`（清单项目）、`BulletList`（任务备注中的无序列表）或 `None`（不显示）。示例配置将提交设为清单项目，评分和评论设为无序列表；评分仅在 Canvas 已给出时显示。未设置提交方式时默认 `Checklist`；未设置评分或评论方式时沿用提交方式，以兼容旧配置。`CreateScoreAndCommit`、`UpdateScoreAndCommit` 和 `CreateComments`、`UpdateComments` 仍控制创建或更新（评论开关需同时启用对应的提交信息开关），关闭更新时不会迁移已有内容。未配置测验评论开关时不获取测验评论；这些滴答专用设置不影响 Microsoft To Do。同步会迁移可识别的旧清单项并保留其他项目；无法确定来源的旧项目需手动删除。备注中的 TodoSync 标记用于定位同步内容，请勿修改或删除。
+
 GitHub Actions 会跨运行保存加密索引。同步时，程序先确认任务仍在清单里，再复用索引中的来源映射。成功读取评论但未找到可识别来源的任务也会记入索引，之后直接跳过评论查询。
 
 首次运行、更换 API 口令或缓存失效时，程序会重新读取未标记任务的评论。如果后来手动补写了来源评论，请在仓库的 **Actions → Caches** 中清除以 `dida-source-index-v1-` 开头的缓存，再运行同步。
